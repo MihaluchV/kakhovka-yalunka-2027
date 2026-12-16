@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прикрась ялинку</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10253f;color:#fff;font-family:Segoe UI,Roboto,Arial,sans-serif;text-align:center}
+main{max-width:460px;margin:auto;padding:12px}
+h1{font-size:22px;margin:6px 0}
+h2{font-size:15px;margin:14px 0 6px;color:#b9cbe4;font-weight:600}
+#preview{width:150px;height:165px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;cursor:pointer;border:2px solid #456;background:#1b3558;color:#fff;border-radius:10px;padding:8px 12px}
+button[aria-pressed=true]{border-color:#ffd23f;background:#2d4f7c}
+.color{width:42px;height:42px;border-radius:50%;padding:0}
+.color[aria-pressed=true]{border:4px solid #fff;transform:scale(1.12)}
+input{width:100%;font:600 22px inherit;text-align:center;padding:12px;border-radius:10px;border:0;margin-top:14px}
+#send{width:100%;margin-top:12px;font-size:20px;font-weight:700;background:#c62f3f;border-color:#c62f3f;padding:14px}
+#send:disabled{opacity:.5}
+#msg{min-height:24px;margin:10px 0}
+</style></head><body><main>
+<h1>🎄 Прикрась нашу ялинку</h1>
+<svg id="preview" viewBox="-55 -72 110 125" aria-label="Ваша іграшка"></svg>
+<h2>Форма</h2><div class="row" id="shapes"></div>
+<h2>Колір</h2><div class="row" id="colors"></div>
+<h2>Оздоблення</h2><div class="row" id="patterns"></div>
+<input id="word" maxlength="30" placeholder="Слово-побажання (до трьох)" autocomplete="off" enterkeyhint="send">
+<button id="send">Відправити</button>
+<div id="msg" role="status"></div>
+</main>
+<script src="config.js"></script><script src="common.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const state={s:0,c:0,p:0};
+const PAUSE=20; // секунд між відправленнями з одного телефону
+function draw(){$('preview').innerHTML=ornament({...state,w:$('word').value.trim()});}
+function group(id,list,key,isColor){
+  list.forEach((name,i)=>{
+    const b=document.createElement('button'); b.type='button';
+    if(isColor){b.className='color';b.style.background=name;b.setAttribute('aria-label',COLOR_NAMES[i]);} else b.textContent=name;
+    b.setAttribute('aria-pressed',i===0);
+    b.onclick=()=>{state[key]=i;[...$(id).children].forEach((x,j)=>x.setAttribute('aria-pressed',j===i));draw();};
+    $(id).appendChild(b);
+  });
+}
+group('shapes',SHAPES,'s');group('colors',COLORS,'c',true);group('patterns',PATTERNS,'p');
+$('word').oninput=()=>{$('word').value=$('word').value.replace(/\s+/g,' ').replace(/^ /,'');draw();};
+$('word').onkeydown=e=>{if(e.key==='Enter')$('send').click();};
+function cooldown(n){
+  $('send').disabled=n>0;
+  $('send').textContent=n>0?`Ще одну можна через ${n} с`:'Відправити';
+  if(n>0) setTimeout(()=>cooldown(n-1),1000);
+}
+$('send').onclick=async()=>{
+  if($('send').disabled) return;
+  const w=$('word').value.trim();
+  if(!/^[\p{L}\p{N}’'ʼ!,.\-❤♥]+( [\p{L}\p{N}’'ʼ!,.\-❤♥]+){0,2}$/u.test(w)){$('msg').textContent='Напишіть від одного до трьох слів.';return;}
+  $('send').disabled=true;$('msg').textContent='Надсилаю…';
+  try{
+    await sendBall({w,...state});
+    $('msg').textContent='Дякуємо! Дивіться на екран: ваша іграшка скоро з’явиться 🎉';
+    $('word').value='';draw();cooldown(PAUSE);
+  }catch(e){$('send').disabled=false;$('msg').textContent='Не вдалося надіслати. Спробуйте ще раз.';}
+};
+draw();
+</script></body></html>

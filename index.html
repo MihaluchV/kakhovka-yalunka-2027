@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Наша ялинка</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1d36;font-family:Segoe UI,Arial,sans-serif;color:#fff}
+#scene{width:100vw;height:100vh;display:block;position:relative}
+body::before{content:"";position:fixed;inset:-30px;background:url(bg.jpg) center/cover;filter:blur(14px) brightness(.75)}
+.ball{cursor:pointer}
+.sway{animation:sway 4s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.bulb{opacity:0}
+.lit .bulb{animation:on .3s var(--d) forwards,tw .9s calc(var(--d) + .4s) ease-in-out infinite alternate}
+@keyframes on{from{opacity:0}to{opacity:1}}
+@keyframes tw{from{opacity:1}to{opacity:.35}}
+.flake{animation:fall linear infinite}
+@keyframes fall{from{transform:translateY(-20px)}to{transform:translateY(930px)}}
+.spin{animation:spin 24s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#greet{opacity:0;transition:opacity 1.2s;pointer-events:none}
+#greet.on{opacity:1;pointer-events:auto;cursor:pointer}
+#side{transition:opacity .6s}
+#party{position:fixed;left:8px;bottom:8px;display:flex;gap:8px}
+#party button{font-size:15px;background:#8d1f2d;border-color:#e8c766}
+#bar{position:fixed;right:8px;bottom:8px;display:flex;gap:6px;align-items:center;font-size:13px;opacity:.25}
+#bar:hover{opacity:1}
+button{font:inherit;background:#1b3558;color:#fff;border:1px solid #567;border-radius:6px;padding:5px 9px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.sway,.spin,.flake{animation:none}}
+</style></head><body>
+<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
+  <image href="bg.jpg" width="1600" height="900"/>
+  <image href="tree.png" x="710" y="175" width="900" height="720"/>
+  <g id="lights"></g><g id="top"></g><g id="snow" pointer-events="none"></g><g id="balls"></g>
+  <g id="side"></g><g id="greet"></g><rect id="dim" width="1600" height="900" fill="#000" opacity="0" pointer-events="none"/><g id="stage"></g>
+</svg>
+<div id="party"><button id="lightsBtn">✨ Увімкнути гірлянди</button><button id="greetBtn">🎉 Привітання</button></div>
+<div id="bar"><span id="status"></span>
+  <button id="pause">Пауза</button><button id="undo">Прибрати останню</button>
+  <button id="full">На весь екран</button><button id="test" hidden>Тест: 60 іграшок</button></div>
+<script src="config.js"></script><script src="common.js"></script><script src="qrcode.js"></script>
+<script>
+const NS='http://www.w3.org/2000/svg', $=id=>document.getElementById(id);
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// --- ялинка: координати на фото -> координати сцени ---
+const TX=x=>710+x*.9, TY=y=>175+y*.9, CX=TX(506);
+const OUTLINE=[[60,8],[140,55],[240,105],[275,100],[365,175],[400,150],[500,240],[545,205],[710,270]];
+function halfAt(sy){
+  for(let i=1;i<OUTLINE.length;i++){const [a,p]=OUTLINE[i-1],[b,q]=OUTLINE[i]; if(sy>=a&&sy<=b) return (p+(q-p)*(sy-a)/(b-a))*.9;}
+  return 0;
+}
+
+// золота восьмикутна зірка на верхівці
+$('top').innerHTML=`<defs><radialGradient id="halo"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".85"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient></defs>
+<circle cx="${CX}" cy="${TY(55)-95}" r="105" fill="url(#halo)"/>
+<image href="star.png" x="${CX-66}" y="${TY(55)-172}" width="132" height="200"/>`;
+
+// сніг
+let snow='';
+for(let i=0;i<90;i++) snow+=`<circle class="flake" style="animation-duration:${9+rnd()*10}s;animation-delay:${-rnd()*19}s" cx="${rnd()*1600}" cy="0" r="${1+rnd()*2}" fill="#fff" opacity=".8"/>`;
+$('snow').innerHTML=snow;
+
+// --- гірлянди ---
+const BULBS=['#ff4d4d','#ffd23f','#4dff88','#4db8ff','#ff7be0'];
+let lights='', k=0;
+function string(x1,y1,x2,y2,sag,start,dur){
+  const len=Math.hypot(x2-x1,y2-y1), m=Math.max(3,Math.round(len/19));
+  lights+=`<path class="bulb" style="--d:${start}s" d="M${x1},${y1} Q${(x1+x2)/2},${(y1+y2)/2+sag*2} ${x2},${y2}" stroke="#16351f" stroke-width="1.5" fill="none"/>`;
+  for(let i=0;i<=m;i++){
+    const t=i/m, x=x1+(x2-x1)*t, y=y1+(y2-y1)*t+sag*4*t*(1-t), c=BULBS[k++%BULBS.length];
+    lights+=`<g class="bulb" style="--d:${(start+dur*t).toFixed(2)}s"><circle cx="${x}" cy="${y}" r="9" fill="${c}" opacity=".35"/><circle cx="${x}" cy="${y}" r="3.8" fill="${c}"/></g>`;
+  }
+}
+// дах, карниз і колони БК
+string(250,347,658,165,0,0,.8); string(658,165,1032,368,0,.8,.8);
+[335,430,545,757,865,953].forEach(x=>string(x,430,x,728,0,1.6,.7));
+for(const [a,b] of [[262,430],[430,545],[757,865],[865,1022]]) string(a,405,b,405,16,1.2,.6);
+// ялинка, знизу догори
+[630,545,465,385,305,225,145].forEach((sy,i)=>{
+  const h=halfAt(sy)*.94, y=TY(sy); string(CX-h,y-10,CX+h,y-10,18,2.3+i*.35,.5);
+});
+for(let i=0;i<260;i++){
+  const sy=75+Math.sqrt(rnd())*560, x=CX+(rnd()*2-1)*halfAt(sy)*.95, c=['#7dffb0','#8fc8ff','#fff3b0'][i%3];
+  lights+=`<circle class="bulb" style="--d:${(2.3+(640-sy)/230+rnd()*.3).toFixed(2)}s" cx="${x}" cy="${TY(sy)}" r="2.2" fill="${c}"/>`;
+}
+$('lights').innerHTML=lights;
+
+// --- місця на ялинці ---
+function makeSlots(n){
+  const slots=[[CX,TY(150)]];
+  while(slots.length<n){ // межі крони
+    let best=null,bd=-1,found=0;
+    while(found<60){
+      const sy=110+rnd()*580,h=halfAt(sy)-14; if(h<0) continue;
+      const x=CX+(rnd()*2-1)*h, y=TY(sy); found++;
+      const d=Math.min(...slots.map(([a,b])=>(a-x)**2+(b-y)**2));
+      if(d>bd){bd=d;best=[x,y];}
+    }
+    slots.push(best);
+  }
+  return slots;
+}
+const SLOTS=makeSlots(120);
+const order=SLOTS.map((_,i)=>i).sort(()=>rnd()-.5);
+// що більше іграшок, то вони дрібніші
+const sizeFor=count=>count<=40?.45:count<=70?.39:.34;
+let SCALE=sizeFor(0); const BIG=6.2;
+function resize(){
+  const s=sizeFor(shown.size); if(s===SCALE) return; SCALE=s;
+  for(const o of shown.values()) if(o!==hovered&&o.g.parentNode===$('balls')){cancelAnimationFrame(o.raf);o.s=s;place(o.g,...SLOTS[o.slot],s);}
+}
+
+// --- QR-код і лічильник ---
+const sendUrl=new URL('send.html'+(ROOM!==DEFAULT_ROOM?'?room='+ROOM:''),location.href).href;
+const qr=qrcode(0,'M'); qr.addData(sendUrl); qr.make();
+const n=qr.getModuleCount(), cell=200/n; let path='';
+for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) path+=`M${c*cell},${r*cell}h${cell}v${cell}h-${cell}z`;
+$('side').setAttribute('transform','translate(0,464)');
+$('side').innerHTML=`<rect x="16" y="16" width="250" height="300" rx="16" fill="#0b1d36" opacity=".82"/>
+<text x="141" y="50" text-anchor="middle" font-size="22" font-weight="800" fill="#fff">Прикрасьмо ялинку!</text>
+<rect x="31" y="62" width="220" height="220" rx="10" fill="#fff"/><path transform="translate(41,72)" d="${path}" fill="#000"/>
+<text x="141" y="302" text-anchor="middle" font-size="${Math.min(14,430/sendUrl.length)}" fill="#fff">${esc(sendUrl)}</text>`;
+
+// --- привітання ---
+const line=(y,size,text)=>`<text x="560" y="${y}" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-style="italic" font-size="${size}" fill="#ffe28a" stroke="#7a1420" stroke-width="${size/9}" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
+$('greet').innerHTML=`<rect x="90" y="130" width="940" height="430" rx="40" fill="#0b1d36" opacity=".86" stroke="#e8c766" stroke-width="4"/>`
+  +line(260,78,'З прийдешнім')+line(375,96,'Новим 2027 роком!')+line(480,54,'🎄 ❄ 🎄');
+
+let greeting=false, greetTimer;
+function setLights(on){
+  $('scene').classList.toggle('lit',on);
+  $('lightsBtn').textContent=on?'Вимкнути гірлянди':'✨ Увімкнути гірлянди';
+}
+function setGreet(on){
+  clearTimeout(greetTimer); greeting=on;
+  $('greetBtn').textContent=on?'Сховати привітання':'🎉 Привітання';
+  if(!on){$('greet').classList.remove('on');$('side').style.opacity=1;return;}
+  const wasLit=$('scene').classList.contains('lit');
+  setLights(true);
+  greetTimer=setTimeout(()=>{$('greet').classList.add('on');$('side').style.opacity=0;},wasLit?0:5200);
+}
+$('lightsBtn').onclick=()=>{const on=!$('scene').classList.contains('lit');setLights(on);if(!on)setGreet(false);};
+$('greetBtn').onclick=()=>setGreet(!greeting);
+$('greet').onclick=()=>setGreet(false);
+
+// --- стан (щоб після оновлення сторінки все лишалося на місці) ---
+const KEY='yalynka-screen-'+ROOM;
+const saved=JSON.parse(localStorage.getItem(KEY)||'{"placed":{},"removed":{}}');
+const save=()=>localStorage.setItem(KEY,JSON.stringify(saved));
+const seen=new Set(), queue=[], shown=new Map(); let busy=false, paused=false;
+
+function freeSlot(){
+  const used=new Set([...shown.values()].map(o=>o.slot));
+  const free=order.find(i=>!used.has(i));
+  return free!==undefined?free:order[shown.size%order.length];
+}
+const place=(g,x,y,s)=>g.setAttribute('transform',`translate(${x},${y}) scale(${s})`);
+function makeBall(id,b,slot){
+  const g=document.createElementNS(NS,'g'); g.classList.add('ball');
+  g.innerHTML=`<g class="sway" style="animation-delay:${-rnd()*4}s">${ornament(b)}</g>`;
+  g.onclick=()=>{ if(confirm(`Прибрати іграшку «${b.w}»?`)) remove(id); };
+  shown.set(id,{g,slot}); resize(); return g;
+}
+// --- збільшення під курсором і плавне повернення ---
+const ZOOM=1.6, BACK_DELAY=1000; // мс до зменшення після того, як курсор пішов
+let hovered=null;
+function zoom(o,to,ms){
+  cancelAnimationFrame(o.raf);
+  const from=o.s||SCALE, t0=performance.now(), [x,y]=SLOTS[o.slot];
+  const step=now=>{const t=Math.max(0,Math.min(1,(now-t0)/ms)); o.s=from+(to-from)*ease(t); place(o.g,x,y,o.s); if(t<1) o.raf=requestAnimationFrame(step);};
+  o.raf=requestAnimationFrame(step);
+}
+function hover(o){
+  if(o===hovered) return;
+  const prev=hovered; hovered=o;
+  if(prev) prev.timer=setTimeout(()=>zoom(prev,SCALE,600),BACK_DELAY);
+  if(o){
+    clearTimeout(o.timer);
+    if(o.g!==$('balls').lastChild) $('balls').appendChild(o.g);
+    zoom(o,ZOOM,200);
+  }
+}
+document.addEventListener('mousemove',e=>{
+  const g=e.target.closest&&e.target.closest('#balls .ball');
+  hover(g?[...shown.values()].find(o=>o.g===g)||null:null);
+});
+document.documentElement.addEventListener('mouseleave',()=>hover(null));
+
+function remove(id){
+  const o=shown.get(id); if(o){o.g.remove();shown.delete(id);}
+  saved.removed[id]=1; delete saved.placed[id]; save(); resize();
+}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const tween=(ms,f)=>new Promise(res=>{const t0=performance.now();
+  const step=now=>{const t=Math.min(1,(now-t0)/ms);f(t);t<1?requestAnimationFrame(step):res();};requestAnimationFrame(step);});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function next(){
+  if(busy||paused||!queue.length) return;
+  busy=true;
+  const [id,b]=queue.shift(), slot=freeSlot(), g=makeBall(id,b,slot);
+  // що довша черга, то швидший показ
+  const q=queue.length, hold=q>30?600:q>10?1100:2200, fly=q>30?500:q>10?800:1300;
+  $('stage').appendChild(g);
+  await tween(350,t=>{place(g,800,470,BIG*ease(t));$('dim').setAttribute('opacity',.6*t);});
+  await wait(hold);
+  const [x,y]=SLOTS[slot];
+  if(shown.has(id)){
+    await tween(fly,t=>{const e=ease(t);place(g,800+(x-800)*e,470+(y-470)*e,BIG+(SCALE-BIG)*e);$('dim').setAttribute('opacity',.6*(1-t));});
+    if(shown.has(id)){$('balls').appendChild(g);saved.placed[id]=slot;save();}
+  }
+  $('dim').setAttribute('opacity',0);
+  busy=false; next();
+}
+
+listenBalls((id,b)=>{
+  if(seen.has(id)||!b||typeof b.w!=='string') return;
+  seen.add(id);
+  if(saved.removed[id]) return;
+  if(id in saved.placed){const slot=saved.placed[id];const g=makeBall(id,b,slot);place(g,...SLOTS[slot],SCALE);$('balls').appendChild(g);}
+  else queue.push([id,b]);
+  next();
+}, s=>$('status').textContent=s);
+
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Продовжити':'Пауза';next();};
+$('undo').onclick=()=>{const last=[...shown.keys()].pop(); if(last) remove(last);};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+if(DEMO){
+  $('test').hidden=false;
+  const words=['Миру','Радості','Здоров’я','Щастя','Перемоги','Тепла','Любові','Успіхів','Натхнення','Добра','Дива','Злагоди'];
+  const r=n=>Math.floor(Math.random()*n);
+  $('test').onclick=()=>{for(let i=0;i<60;i++) sendBall({w:words[r(words.length)],c:r(COLORS.length),p:r(PATTERNS.length),s:r(SHAPES.length)});};
+}
+</script></body></html>

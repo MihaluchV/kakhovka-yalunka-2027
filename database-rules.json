@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": true,
+        "balls": {
+          "$id": {
+            ".write": "!data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['w','c','p','s','t'])",
+            "w": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30" },
+            "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10" },
+            "p": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 6" },
+            "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 4" },
+            "t": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
