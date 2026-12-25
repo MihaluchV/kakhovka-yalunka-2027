@@ -16,24 +16,32 @@ body::before{content:"";position:fixed;inset:-30px;background:url(bg.jpg) center
 @keyframes fall{from{transform:translateY(-20px)}to{transform:translateY(930px)}}
 .spin{animation:spin 24s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.fig .on{opacity:0;transition:opacity 1.5s ease-in-out}
+.figs-on .fig .on{opacity:1}
+.figs-on .fig .ga{animation:glow 2.6s ease-in-out infinite alternate}
+.figs-on .fig .gb{animation:glow 2.6s -2.6s ease-in-out infinite alternate}
+.figs-on .fig .pool{animation:pool 3.4s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:1}to{opacity:.25}}
+@keyframes pool{from{opacity:.75}to{opacity:1}}
 #greet{opacity:0;transition:opacity 1.2s;pointer-events:none}
 #greet.on{opacity:1;pointer-events:auto;cursor:pointer}
 #side{transition:opacity .6s}
 #party{position:fixed;left:8px;bottom:8px;display:flex;gap:8px}
 #party button{font-size:15px;background:#8d1f2d;border-color:#e8c766}
+#party button[aria-pressed=true]{background:#e8c766;color:#3a0d14;font-weight:600}
 #bar{position:fixed;right:8px;bottom:8px;display:flex;gap:6px;align-items:center;font-size:13px;opacity:.25}
 #bar:hover{opacity:1}
 button{font:inherit;background:#1b3558;color:#fff;border:1px solid #567;border-radius:6px;padding:5px 9px;cursor:pointer}
-@media (prefers-reduced-motion:reduce){.sway,.spin,.flake{animation:none}}
+@media (prefers-reduced-motion:reduce){.sway,.spin,.flake,.figs-on .fig *{animation:none!important}}
 </style></head><body>
 <svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
   <image href="bg.jpg" width="1600" height="900"/>
   <image href="tree.png" x="710" y="175" width="900" height="720"/>
-  <g id="lights"></g><g id="top"></g><g id="snow" pointer-events="none"></g><g id="balls"></g>
+  <g id="lights"></g><g id="top"></g><g id="figs" pointer-events="none"></g><g id="snow" pointer-events="none"></g><g id="balls"></g>
   <image id="fence" href="fence.png" x="710" y="175" width="900" height="720" pointer-events="none"/>
   <g id="side"></g><g id="greet"></g><rect id="dim" width="1600" height="900" fill="#000" opacity="0" pointer-events="none"/><g id="stage"></g>
 </svg>
-<div id="party"><button id="lightsBtn">✨ Увімкнути гірлянди</button><button id="greetBtn">🎉 Привітання</button></div>
+<div id="party"><button id="lightsBtn" aria-pressed="false">✨ Гірлянди</button><button id="figsBtn" aria-pressed="false">🦌 Фігурки</button><button id="greetBtn" aria-pressed="false">🎉 Привітання</button></div>
 <div id="bar"><span id="status"></span>
   <button id="pause">Пауза</button><button id="undo">Прибрати останню</button>
   <button id="full">На весь екран</button><button id="test" hidden>Тест: 60 іграшок</button></div>
@@ -123,23 +131,36 @@ $('side').innerHTML=`<rect x="16" y="16" width="250" height="300" rx="16" fill="
 
 // --- привітання ---
 const line=(y,size,text)=>`<text x="560" y="${y}" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-style="italic" font-size="${size}" fill="#ffe28a" stroke="#7a1420" stroke-width="${size/9}" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
-$('greet').innerHTML=`<rect x="90" y="130" width="940" height="430" rx="40" fill="#0b1d36" opacity=".86" stroke="#e8c766" stroke-width="4"/>`
+$('greet').innerHTML=`<rect x="90" y="130" width="940" height="405" rx="40" fill="#0b1d36" opacity=".86" stroke="#e8c766" stroke-width="4"/>`
   +line(260,78,'З прийдешнім')+line(375,96,'Новим 2027 роком!')+line(480,54,'🎄 ❄ 🎄');
 
-let greeting=false, greetTimer;
-function setLights(on){
-  $('scene').classList.toggle('lit',on);
-  $('lightsBtn').textContent=on?'Вимкнути гірлянди':'✨ Увімкнути гірлянди';
+// --- олень і сніговик: x,y - центр основи на снігу, s - масштаб, cx - центр фігурки на зображенні ---
+function figure(name,x,y,s,cx,warm,cool){
+  const w=864*s,hh=1152*s,box=`x="${x-cx*s}" y="${y-1050*s}" width="${w}" height="${hh}"`;
+  const pool=(id,c,dx,rx)=>`<radialGradient id="${name+id}"><stop offset="0" stop-color="${c}" stop-opacity=".75"/><stop offset=".5" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
+    <ellipse cx="${x+dx}" cy="${y+4}" rx="${rx}" ry="${rx*.24}" fill="url(#${name+id})"/>`;
+  return `<g class="fig"><g class="on"><g class="pool">${pool('w',warm,-25,150)}${pool('c',cool,25,135)}</g></g>
+    <image href="${name}-off.png" ${box}/>
+    <g class="on"><image href="${name}-on.png" ${box}/><image class="ga" href="${name}-glow-a.png" ${box}/><image class="gb" href="${name}-glow-b.png" ${box}/></g></g>`;
 }
+$('figs').innerHTML=figure('deer',400,850,.28,470,'#ffb45e','#6fa8ff')+figure('snowman',607,866,.285,436,'#ffc46b','#ffa56b');
+
+let greeting=false, greetTimer, figsTimer;
+const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
+function setLights(on){ $('scene').classList.toggle('lit',on); press('lightsBtn',on); }
+function setFigs(on){ clearTimeout(figsTimer); $('scene').classList.toggle('figs-on',on); press('figsBtn',on); }
+const isOn=c=>$('scene').classList.contains(c);
 function setGreet(on){
-  clearTimeout(greetTimer); greeting=on;
-  $('greetBtn').textContent=on?'Сховати привітання':'🎉 Привітання';
+  clearTimeout(greetTimer); clearTimeout(figsTimer); greeting=on; press('greetBtn',on);
   if(!on){$('greet').classList.remove('on');$('side').style.opacity=1;return;}
-  const wasLit=$('scene').classList.contains('lit');
+  // гірлянди (5 с) -> фігурки (2 с) -> напис; уже ввімкнене пропускається
+  const figsAt=isOn('lit')?0:5000, greetAt=figsAt+(isOn('figs-on')?0:2000);
   setLights(true);
-  greetTimer=setTimeout(()=>{$('greet').classList.add('on');$('side').style.opacity=0;},wasLit?0:5200);
+  if(!isOn('figs-on')) figsTimer=setTimeout(()=>setFigs(true),figsAt);
+  greetTimer=setTimeout(()=>{$('greet').classList.add('on');$('side').style.opacity=0;},greetAt);
 }
-$('lightsBtn').onclick=()=>{const on=!$('scene').classList.contains('lit');setLights(on);if(!on)setGreet(false);};
+$('figsBtn').onclick=()=>setFigs(!isOn('figs-on'));
+$('lightsBtn').onclick=()=>{const on=!isOn('lit');setLights(on);if(!on){setGreet(false);setFigs(false);}};
 $('greetBtn').onclick=()=>setGreet(!greeting);
 $('greet').onclick=()=>setGreet(false);
 
